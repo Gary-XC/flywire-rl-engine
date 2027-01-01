@@ -1,6 +1,14 @@
-# FlyWire-RL: The Connectome Controller
+# FlyWire-RL-Engine: The Connectome Controller
 
 **Can a biological brain beat Super Mario Bros?**  
+
+<p align="center">
+  <img src="assets/flywire_mario_brain.gif" alt="Live Drosophila MCNS 3D brain activations while playing Super Mario Bros" width="100%" />
+</p>
+
+<p align="center">
+  <em>Live side-by-side rollout: Super Mario Bros (World 1-1) sensory input (28×28 ommatidial retina) driving real-time ΔF/F neural activity across 596 traced neurons &amp; 12,339 verified biological synapses from Janelia's adult male Drosophila CNS connectome (<code>male-cns:v1.0.1</code>) — from Optic Lobe (<code>LO(R)</code>) through Central Brain, Mushroom Body (<code>aL</code>/<code>bL</code>), and Central Complex (<code>EB</code>) down to the Ventral Nerve Cord (<code>LTct</code>).</em>
+</p>
 
 ---
 
@@ -67,7 +75,8 @@ Rather than treating all network weights uniformly:
 ## Quickstart
 
 ### Prerequisites
-- Python 3.13+ (for nes-py and gym-super-mario-bros to work, or Python 3.11.X if stable-baselines3 is used)
+- [uv](https://docs.astral.sh/uv/) project manager and Python 3.14+
+- A Janelia neuPrint auth token stored in `.env` as `NEUPRINT_APPLICATION_CREDENTIALS` (from `https://neuprint.janelia.org` → Account → Auth Token)
 
 ### Installation
 
@@ -76,26 +85,42 @@ Rather than treating all network weights uniformly:
 git clone https://github.com/Gary-XC/flywire-rl-engine.git
 cd flywire-rl-engine
 
-# Create virtual environment
-python3 -m venv .venv
-source .venv/bin/activate
+# Sync dependencies (installs CUDA PyTorch + torch-geometric + neuprint/navis/pyvista via uv)
+uv sync
+```
 
-# Install dependencies
-pip install -r requirements.txt
+### Run the End-to-End Vertical Slice
+
+```bash
+# 1. Export & cache a live male-cns:v1.0.1 visuomotor subgraph + 3D ROI meshes
+uv run python scripts/run_vertical_slice.py --export-only
+
+# 2. Run the full Mario -> Connectome GRNN -> PPO -> 3D PyVista render slice
+uv run python train.py --rollout-steps 16 --ppo-epochs 2
+
+# 3. Record a side-by-side Mario + live 3D brain activation GIF & MP4
+uv run python scripts/record_brain_demo.py
+
+# 4. Run automated tests
+uv run pytest -v
 ```
 
 ---
 
-## Project Structure (Target)
+## Project Structure
 
 ```text
-FlyWire-RL/
-├── data/               # Cached adjacency matrices and neuron subgraphs
-├── env/                # Mario environment wrappers and sensory downsamplers
-├── model/              # Biological GNN policy and synaptic weight layers
-├── visualizer/         # 3D brain mesh rendering and dynamic signal tracer
-├── train.py            # Training loops and plasticity updates
-├── requirements.txt
+flywire-rl-engine/
+├── connectome/         # MCNS neuPrint exporter, PyG Data schema, synthetic test fixture
+├── data/cache/         # Cached MCNS connectome subgraphs (.pt) & NAVis ROI meshes (.vtp)
+├── env/                # Mario Gymnasium wrapper & grid/hex ommatidial sensory encoder
+├── model/              # Connectome Graph RNN (PyG MessagePassing + GRUCell) & PPO trainer
+├── visualizer/         # PyVista 3D ROI brain activation visualizer (static & live)
+├── scripts/            # Schema inspection and vertical-slice runner scripts
+├── tests/              # Automated pytest verification suite
+├── train.py            # Top-level training / vertical-slice entry point
+├── pyproject.toml      # uv project manifest & PyTorch CUDA index configuration
+├── uv.lock             # Reproducible uv lockfile
 └── README.md
 ```
 
@@ -103,15 +128,12 @@ FlyWire-RL/
 
 ## Roadmap
 
-- [ ] Fetch optic lobe to descending neuron subgraphs via NeuPrint.
-- [ ] Implement sensory projection wrapper for 8-bit NES video streams.
-- [ ] Build baseline sparse forward-pass GNN in PyTorch / PyTorch Geometric.
-- [ ] Connect descending neuron outputs to discrete NES input actions.
-- [ ] Integrate 3D visualization using `pyvista`/`vedo` to trace real-time signal propagation during gameplay.
-- [ ] Implement mushroom-body-restricted plasticity reward mechanisms.
+- [x] Fetch optic lobe to descending/VNC motor neuron subgraphs via NeuPrint (`male-cns:v1.0.1`).
+- [x] Implement sensory projection wrapper for 8-bit NES video streams (Cartesian grid + hexagonal ommatidial sampling).
+- [x] Build baseline sparse forward-pass Graph RNN in PyTorch / PyTorch Geometric (`ConnectomeSynapseConv` + `GRUCell`).
+- [x] Connect descending/VNC motor neuron outputs to discrete NES input actions (`SIMPLE_MOVEMENT`) with PPO rollout + update.
+- [x] Implement mushroom-body-restricted selective plasticity mask (`Kenyon_Cell` / `MBON` / `DAN` synapses).
+- [x] Render 3D ROI brain activations via NAVis + PyVista (static snapshot verified; ready for real-time gameplay streaming).
+- [ ] Scale neuron subgraph size, multi-env PPO training runs, and live frame-rate 3D streaming during gameplay.
 
 ---
-
-## License
-
-Distributed under the [MIT License](LICENSE).
